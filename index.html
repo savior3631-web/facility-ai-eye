@@ -67,7 +67,9 @@
   .box{position:absolute;border:3px solid;border-radius:4px;cursor:pointer}
   .box.sus{border-style:dashed}
   .box .lb{position:absolute;left:-3px;top:-24px;white-space:nowrap;font-size:12px;line-height:1;font-weight:700;color:#fff;padding:5px 6px;border-radius:5px 5px 5px 0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
-  .box.low .lb{top:auto;bottom:-24px;border-radius:0 5px 5px 5px}
+  .box.in .lb{top:0;left:0;border-radius:0 0 5px 0}
+  .box.rt .lb{left:auto;right:-3px;border-radius:5px 5px 0 5px}
+  .box.in.rt .lb{right:0;border-radius:0 0 0 5px}
   .box.flash{animation:fl .9s ease 2}
   @keyframes fl{50%{box-shadow:0 0 0 6px rgba(255,255,255,.8)}}
   .legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin:8px 2px 0;flex-wrap:wrap}
@@ -113,7 +115,7 @@
 <body>
 <header>
   <div class="eye">👁</div>
-  <h1>시설물 AI 눈</h1>
+  <h1>시설물 AI 눈 <small style="font-size:11px;font-weight:500;color:#9ca3af">v0.4</small></h1>
   <button id="btnSet">⚙ 설정</button>
 </header>
 
@@ -292,6 +294,7 @@ function buildPrompt(items){
   return `당신은 SK오앤에스 통신 선로 현장의 안전환경평가를 돕는 "AI 눈"입니다.
 작업자가 찍은 사진을 보고, 작업자가 체크리스트를 고를 때 참고할 수 있도록 "무엇을 봤는지"를 알려주는 역할입니다. 최종 판단은 작업자가 합니다.
 
+${TERMS[S.fac]||''}
 [대상] 시설물: ${f.name}${f.sub?'('+f.sub+')':''} / 설치위치: ${S.loc}
 [사진] ${shots.map((s,i)=>`image_index ${i} = ${s} 사진`).join(', ')}
  - 원거리 사진: 주변 환경(도로·차선·시야·경사·옹벽·고소차 공간·전주 전체 등) 위주
@@ -303,7 +306,8 @@ ${list}
 [규칙]
 1. 사진에 실제로 보이는 것만 근거로 삼으세요. 추측은 "의심"으로 구분하세요.
 2. 항목마다 C1~C4 판정 문장 중 사진과 가장 맞는 것을 고르세요(grade). 애매하면 안전 쪽(더 높은 등급)으로 고르되 confidence를 낮게 주세요.
-3. 사진에 해당 부분이 안 보이면 status="사진없음", grade=null.
+3. 관련 부위가 일부라도 보이면 보이는 범위로 판정하세요(grade 부여, confidence 낮게, seen에 "보이는 범위 기준" 명시, 추가로 찍으면 좋을 부위는 suspect에 "○○ 추가 촬영 권장"으로).
+   관련 부위가 전혀 안 보일 때만 status="사진없음", grade=null.
 4. 측정 필요 항목(유해가스·환기 등)은 status="측정필요", grade=null 로 하고, 보이는 단서(물고임, 환풍기 유무 등)만 seen/suspect에 적으세요.
 5. findings 에는 위험·상태 판단 근거가 된 물체/부위를 박스로 표시하세요(최대 12개). box_2d는 [ymin, xmin, ymax, xmax], 0~1000 정규화. kind는 "확인"(분명히 보임) 또는 "의심"(그럴 가능성). 양호한 상태의 근거(예: 깨끗한 사다리)도 표시해도 됩니다.
 6. 모든 문장은 한국어, 짧고 현장 용어로. seen은 "~이 보여요", suspect는 "~이 의심돼요" 체로.
@@ -369,6 +373,12 @@ async function analyze(){
       <div class="row"><button class="btn ghost" onclick="go(3)">사진으로 돌아가기</button><button class="btn" onclick="analyze()">다시 시도</button></div>`;
   }
 }
+// 시설별 현장 용어 힌트 (AI가 부위를 정확히 알아보도록)
+const TERMS = {
+  pole: `[전주 부위 용어] 암대(완철)=상부 가로 금속 지지대 / 밴드·금구류=전주를 감싼 금속 띠·클램프·볼트(구조물로 봄) / 지선=전주를 당기는 비스듬한 강선 / 근가(근가블록)=지면 근처 전주 밑동 / 전주 보호커버=하부 황·흑 줄무늬 덮개 / 단자함·접속함체=전주에 달린 박스 / 통신선(광케이블)과 전력선 구분해서 볼 것`,
+  manhole: `[맨홀 부위 용어] 철개(뚜껑)·프레임 / 내부 사다리(발판) / 관로 구멍 / 케이블 거치대 / 바닥 물고임 / 공동사용 전기선. 뚜껑이 닫혀 있으면 내부 항목은 판단할 수 없음`,
+  station: `[국소 부위 용어] FDF·IJP 함체/랙 / 배터리(부풀음·누액) / 광전복합 전기선 / 고정사다리·난간·안전고리 / 옥상 출입구`,
+};
 const FALLBACK = ['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 function parseJSON(t){
@@ -442,7 +452,7 @@ function boxHTML(x){
   const [y0,x0,y1,x1]=x.box_2d.map(v=>Math.max(0,Math.min(1000,+v)));
   const g = (S.result.items||[]).find(i=>i.item_id===x.item_id)?.grade;
   const col = COLOR[g]||'#3b82f6';
-  return `<div class="box ${x.kind==='의심'?'sus':''} ${y0<60?'low':''}" data-n="${x.n}" style="left:${x0/10}%;top:${y0/10}%;width:${(x1-x0)/10}%;height:${(y1-y0)/10}%;border-color:${col}">
+  return `<div class="box ${x.kind==='의심'?'sus':''} ${y0<60?'in':''} ${x0>650?'rt':''}" data-n="${x.n}" style="left:${x0/10}%;top:${y0/10}%;width:${(x1-x0)/10}%;height:${(y1-y0)/10}%;border-color:${col}">
     <span class="lb" style="background:${col}">${x.n}. ${esc(x.label)}</span></div>`;
 }
 function focusFind(x){
