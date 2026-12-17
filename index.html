@@ -163,7 +163,7 @@
   <div class="sheet">
     <h2>설정</h2>
     <label>Gemini API 키</label>
-    <input id="inKey" type="password" placeholder="AIza…" autocomplete="off">
+    <input id="inKey" type="password" placeholder="AQ.… 또는 AIza…" autocomplete="off">
     <p class="help">키는 이 폰 브라우저에만 저장되고 GitHub에는 올라가지 않아요. 발급: aistudio.google.com → Get API key</p>
     <label>AI 모델</label>
     <select id="inModel">
@@ -326,25 +326,41 @@ async function analyze(){
   const order=[]; // image_index → 'far'/'near'
   ['far','near'].forEach(k=>{ if(S.imgs[k]){ order.push(k); parts.push({text:`[image_index ${order.length-1}: ${k==='far'?'원거리':'근거리'}]`}); parts.push({inline_data:{mime_type:'image/jpeg',data:S.imgs[k].b64}}); }});
   parts.push({text: buildPrompt(items)});
+  const body = JSON.stringify({ contents:[{role:'user',parts}], generationConfig:{responseMimeType:'application/json'} });
+  // 붐빔(503/500) → 같은 모델로 재시도, 그래도 안 되거나 한도(429)면 → 다음 모델로 자동 전환
+  const chain = [model, ...FALLBACK.filter(m=>m!==model)];
+  const status = $('#loading b');
   try{
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
-      method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key},
-      body: JSON.stringify({ contents:[{role:'user',parts}], generationConfig:{responseMimeType:'application/json'} })
-    });
-    const data = await r.json().catch(()=>({}));
-    if(!r.ok){
-      const m = data?.error?.message || r.statusText;
-      let hint='';
-      if(r.status===400 && /API key/i.test(m)) hint='API 키를 확인해 주세요.';
-      else if(r.status===404) hint='모델 이름을 확인해 주세요(설정에서 다른 모델 선택).';
-      else if(r.status===429) hint='사용량 한도에 걸렸어요. 잠시 후 다시 시도하거나 가벼운 모델을 써보세요.';
-      else if(r.status===403) hint='키 권한/제한(웹사이트 제한)을 확인해 주세요.';
-      throw new Error(`${r.status} ${m}${hint?'\n→ '+hint:''}`);
+    let data=null, used=null, lastErr=null;
+    outer: for(const m of chain){
+      for(let t=0; t<3; t++){
+        status.textContent = m===model && t===0 ? 'AI가 사진을 보고 있어요…'
+          : `서버가 붐벼서 다시 시도 중… (${m}${t?`, ${t+1}번째`:''})`;
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{
+          method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key}, body });
+        const d = await r.json().catch(()=>({}));
+        if(r.ok){ data=d; used=m; break outer; }
+        const msg = d?.error?.message || r.statusText;
+        lastErr = {code:r.status, msg};
+        if(r.status===503 || r.status===500){ if(t<2){ await sleep(t===0?3000:7000); continue; } else break; }
+        if(r.status===429 || r.status===404) break;   // 이 모델은 포기, 다음 모델
+        break outer;                                  // 키 오류 등은 바로 중단
+      }
+    }
+    if(!data){
+      const {code,msg}=lastErr; let hint='';
+      if((code===400||code===401) && /key|auth|credential/i.test(msg)) hint='API 키를 확인해 주세요. (AI Studio에서 키를 새로 만들어 넣어보세요)';
+      else if(code===503||code===500) hint='모든 모델이 붐벼요. 1~2분 뒤 다시 시도해 주세요.';
+      else if(code===429) hint='오늘 무료 사용량을 다 썼어요. 내일 오전 9시쯤(한국시간) 초기화돼요.';
+      else if(code===404) hint='모델 이름을 확인해 주세요(설정에서 다른 모델 선택).';
+      else if(code===403) hint='키 권한/제한(웹사이트 제한)을 확인해 주세요.';
+      throw new Error(`${code} ${msg}${hint?'\n→ '+hint:''}`);
     }
     const txt = (data.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
     if(!txt) throw new Error('AI 응답이 비어 있어요'+(data.candidates?.[0]?.finishReason?` (${data.candidates[0].finishReason})`:''));
     const json = parseJSON(txt);
-    S.result = {...json, order, model};
+    S.result = {...json, order, model: used + (used!==model?' (자동 전환)':'')};
+    if(used!==model) toast(`${model}이 붐벼서 ${used}로 분석했어요`);
     S.view = order[0];
     renderResult();
   }catch(err){
@@ -353,6 +369,8 @@ async function analyze(){
       <div class="row"><button class="btn ghost" onclick="go(3)">사진으로 돌아가기</button><button class="btn" onclick="analyze()">다시 시도</button></div>`;
   }
 }
+const FALLBACK = ['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
 function parseJSON(t){
   t=t.trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
   try{ return JSON.parse(t); }catch(e){
