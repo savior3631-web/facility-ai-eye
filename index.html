@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>시설물 AI 눈 · 안전환경평가 보조</title>
+<style>
+  :root{
+    --bg:#f3f4f6; --card:#fff; --ink:#111827; --sub:#6b7280; --line:#e5e7eb; --brand:#e4002b;
+    --c1:#16a34a; --c2:#ca8a04; --c3:#ea580c; --c4:#dc2626; --none:#9ca3af;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;padding-bottom:40px}
+  header{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:17px;font-weight:700;flex:1}
+  header .eye{width:28px;height:28px;border-radius:50%;background:var(--brand);display:grid;place-items:center;font-size:15px}
+  header button{background:transparent;border:1px solid #4b5563;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px}
+  main{max-width:720px;margin:0 auto;padding:16px}
+  .steps{display:flex;gap:6px;margin-bottom:14px}
+  .steps span{flex:1;height:4px;border-radius:2px;background:var(--line)}
+  .steps span.on{background:var(--brand)}
+  h2{font-size:19px;margin:4px 0 4px}
+  .lead{color:var(--sub);font-size:14px;margin-bottom:14px}
+  .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .fac-grid{display:grid;grid-template-columns:1fr;gap:12px}
+  .fac{display:flex;align-items:center;gap:16px;background:var(--card);border:2px solid transparent;border-radius:16px;padding:20px;font-size:20px;font-weight:700;text-align:left;width:100%;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .fac .ic{width:54px;height:54px;border-radius:14px;background:#fef2f2;color:var(--brand);display:grid;place-items:center;font-size:26px}
+  .fac small{display:block;font-size:13px;color:var(--sub);font-weight:500}
+  .fac:active{border-color:var(--brand)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:600}
+  .chip.on{border-color:var(--brand);background:#fef2f2;color:var(--brand)}
+  .chip .b{font-size:11px;margin-left:6px;padding:1px 6px;border-radius:6px;color:#fff}
+  .itemprev{margin-top:12px;font-size:13px;color:var(--sub)}
+  .itemprev li{margin-left:18px}
+  .shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .shot{position:relative;border:2px dashed #d1d5db;border-radius:14px;aspect-ratio:3/4;background:#fafafa;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;overflow:hidden}
+  .shot input{position:absolute;inset:0;opacity:0}
+  .shot .t{font-weight:700;font-size:16px}
+  .shot .h{font-size:12px;color:var(--sub);margin-top:4px}
+  .shot .plus{font-size:34px;color:#9ca3af;line-height:1}
+  .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .shot .tag{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:2px 8px;border-radius:6px;z-index:2}
+  .shot .x{position:absolute;right:6px;top:6px;z-index:3;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:50%;width:28px;height:28px;font-size:16px}
+  .shot.has{border-style:solid;border-color:var(--ink)}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:700;background:var(--brand);color:#fff;margin-top:12px}
+  .btn:disabled{background:#d1d5db}
+  .btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+  .row{display:flex;gap:8px}.row .btn{flex:1}
+  .back{background:none;border:0;color:var(--sub);font-size:14px;margin-bottom:8px;padding:4px 0}
+  .hidden{display:none!important}
+  .loading{text-align:center;padding:40px 16px}
+  .spin{width:46px;height:46px;border:4px solid var(--line);border-top-color:var(--brand);border-radius:50%;margin:0 auto 14px;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  /* 결과 */
+  .summary{display:flex;gap:14px;align-items:center}
+  .gbig{width:72px;height:72px;border-radius:16px;color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;flex:none}
+  .gC1{background:var(--c1)}.gC2{background:var(--c2)}.gC3{background:var(--c3)}.gC4{background:var(--c4)}.gnone{background:var(--none)}
+  .summary .meta{font-size:13px;color:var(--sub)}
+  .summary .say{font-size:15px;margin-top:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px}
+  .tabs button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:700;font-size:14px}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .viewer{position:relative;border-radius:12px;overflow:hidden;background:#000;line-height:0}
+  .viewer img{width:100%;display:block}
+  .box{position:absolute;border:3px solid;border-radius:4px;cursor:pointer}
+  .box.sus{border-style:dashed}
+  .box .lb{position:absolute;left:-3px;top:-24px;white-space:nowrap;font-size:12px;line-height:1;font-weight:700;color:#fff;padding:5px 6px;border-radius:5px 5px 5px 0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+  .box.low .lb{top:auto;bottom:-24px;border-radius:0 5px 5px 5px}
+  .box.flash{animation:fl .9s ease 2}
+  @keyframes fl{50%{box-shadow:0 0 0 6px rgba(255,255,255,.8)}}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin:8px 2px 0;flex-wrap:wrap}
+  .legend i{display:inline-block;width:18px;height:11px;border:2px solid var(--ink);border-radius:2px;vertical-align:-1px;margin-right:4px}
+  .legend i.d{border-style:dashed}
+  .finds{list-style:none;margin-top:10px}
+  .finds li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+  .num{flex:none;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+  .kind{font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:4px;border:1px solid}
+  .kind.ok{color:#111;border-color:#111}.kind.sus{color:#6b7280;border-color:#9ca3af;border-style:dashed}
+  .item{border-left:5px solid var(--none);scroll-margin-top:70px}
+  .item.C1{border-left-color:var(--c1)}.item.C2{border-left-color:var(--c2)}.item.C3{border-left-color:var(--c3)}.item.C4{border-left-color:var(--c4)}
+  .item.hl{outline:3px solid #60a5fa}
+  .ihead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .ihead .nm{font-weight:700;font-size:15px}
+  .ihead .hz{font-size:12px;color:var(--sub)}
+  .pill{flex:none;font-weight:800;font-size:14px;color:#fff;border-radius:8px;padding:4px 10px;text-align:center}
+  .pill small{display:block;font-size:10px;font-weight:600;opacity:.9}
+  .req{font-size:11px;padding:1px 6px;border-radius:5px;background:#f3f4f6;color:#374151;margin-right:4px;font-weight:700}
+  .req.must{background:#fee2e2;color:#b91c1c}
+  .obs{margin-top:10px;font-size:14px}
+  .obs p{margin:4px 0;display:flex;gap:8px}
+  .obs b{flex:none;font-size:12px;width:54px;color:var(--sub);padding-top:1px}
+  .crit{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+  .crit summary{font-size:13px;color:var(--sub);cursor:pointer}
+  .crit ol{list-style:none;margin-top:6px}
+  .crit li{font-size:13px;padding:5px 8px;border-radius:6px;display:flex;gap:8px}
+  .crit li span{flex:none;font-weight:800;width:24px}
+  .crit li.pick{background:#fef3c7;font-weight:700}
+  .note{font-size:12px;background:#eff6ff;color:#1e40af;border-radius:8px;padding:6px 10px;margin-top:8px}
+  .warn{font-size:13px;background:#fff7ed;color:#9a3412;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .err{background:#fef2f2;color:#b91c1c}
+  /* 설정 */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:#fff;width:100%;max-width:720px;border-radius:18px 18px 0 0;padding:20px 18px 28px;max-height:90vh;overflow:auto}
+  .sheet label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
+  .sheet input,.sheet select{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:10px;font-size:15px}
+  .sheet .help{font-size:12px;color:var(--sub);margin-top:6px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60}
+  .sec-t{font-size:14px;font-weight:800;margin:18px 2px 8px;color:#374151}
+</style>
+</head>
+<body>
+<header>
+  <div class="eye">👁</div>
+  <h1>시설물 AI 눈</h1>
+  <button id="btnSet">⚙ 설정</button>
+</header>
+
+<main>
+  <div class="steps"><span id="st1" class="on"></span><span id="st2"></span><span id="st3"></span><span id="st4"></span></div>
+
+  <!-- 1. 시설 선택 -->
+  <section id="v1">
+    <h2>어떤 시설물인가요?</h2>
+    <p class="lead">고른 시설의 점검항목만 AI가 집중해서 봐요.</p>
+    <div class="fac-grid" id="facGrid"></div>
+  </section>
+
+  <!-- 2. 설치위치 -->
+  <section id="v2" class="hidden">
+    <button class="back" data-go="1">← 시설 다시 고르기</button>
+    <h2 id="v2t">설치위치</h2>
+    <p class="lead">설치위치에 따라 필수·선택 점검항목이 정해져요.</p>
+    <div class="card"><div class="chips" id="locChips"></div>
+      <div class="itemprev hidden" id="itemPrev"></div></div>
+    <button class="btn" id="toShots" disabled>다음 · 사진 올리기</button>
+  </section>
+
+  <!-- 3. 사진 -->
+  <section id="v3" class="hidden">
+    <button class="back" data-go="2">← 설치위치 다시 고르기</button>
+    <h2>사진 2장 올리기</h2>
+    <p class="lead" id="v3lead">먼저 폰 카메라로 찍은 뒤, 여기서 골라 주세요. 한 장만 올려도 돼요.</p>
+    <div class="shots">
+      <label class="shot" id="shotFar"><span class="plus">＋</span><span class="t">원거리</span><span class="h" id="hFar"></span>
+        <input type="file" accept="image/*" data-k="far"></label>
+      <label class="shot" id="shotNear"><span class="plus">＋</span><span class="t">근거리</span><span class="h" id="hNear"></span>
+        <input type="file" accept="image/*" data-k="near"></label>
+    </div>
+    <button class="btn" id="btnAnalyze" disabled>AI 눈으로 보기</button>
+  </section>
+
+  <!-- 4. 결과 -->
+  <section id="v4" class="hidden">
+    <div id="loading" class="loading hidden"><div class="spin"></div><b>AI가 사진을 보고 있어요…</b><p class="lead" style="margin-top:6px">보통 10~40초 걸려요</p></div>
+    <div id="result" class="hidden"></div>
+  </section>
+</main>
+
+<!-- 설정 -->
+<div class="modal hidden" id="setModal">
+  <div class="sheet">
+    <h2>설정</h2>
+    <label>Gemini API 키</label>
+    <input id="inKey" type="password" placeholder="AIza…" autocomplete="off">
+    <p class="help">키는 이 폰 브라우저에만 저장되고 GitHub에는 올라가지 않아요. 발급: aistudio.google.com → Get API key</p>
+    <label>AI 모델</label>
+    <select id="inModel">
+      <option value="gemini-3.8-flash">Gemini 3.8 Flash · 추천 (빠르고 정확)</option>
+      <option value="gemini-4-argon">Gemini 4 Argon · 최고 정확도 (느림·비쌈)</option>
+      <option value="gemini-3.6-flash">Gemini 3.6 Flash · 가벼움</option>
+      <option value="__custom">직접 입력…</option>
+    </select>
+    <input id="inCustom" class="hidden" placeholder="모델 ID 입력 (예: gemini-3.8-flash)" style="margin-top:8px">
+    <button class="btn" id="btnSave">저장</button>
+    <button class="btn ghost" id="btnClose">닫기</button>
+  </div>
+</div>
+
+<script src="checklist.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const GR = ['C1','C2','C3','C4'];
+const gi = g => GR.indexOf(g);
+const maxG = arr => arr.filter(g => gi(g) >= 0).sort((a,b)=>gi(b)-gi(a))[0] || null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const S = { fac:null, loc:null, imgs:{far:null, near:null}, result:null, view:'far' };
+
+// ---------- 화면 전환 ----------
+function go(n){
+  [1,2,3,4].forEach(i=>{ $('#v'+i).classList.toggle('hidden', i!==n); $('#st'+i).classList.toggle('on', i<=n); });
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+
+// ---------- 1. 시설 ----------
+$('#facGrid').innerHTML = Object.entries(FACILITIES).map(([k,f])=>
+  `<button class="fac" data-f="${k}"><span class="ic">${f.icon}</span><span>${f.name}${f.sub?` <small>${f.sub}</small>`:''}<small>${ITEMS.filter(i=>i.fac===k).length}개 점검항목</small></span></button>`).join('');
+document.querySelectorAll('.fac').forEach(b=>b.onclick=()=>{
+  S.fac=b.dataset.f; S.loc=null; renderLocs(); go(2);
+});
+
+// ---------- 2. 설치위치 ----------
+function renderLocs(){
+  const f=FACILITIES[S.fac];
+  $('#v2t').textContent = `${f.name} 설치위치`;
+  $('#locChips').innerHTML = f.locations.map(l=>
+    `<button class="chip${S.loc===l.id?' on':''}" data-l="${esc(l.id)}">${esc(l.id)}${l.base?`<span class="b g${l.base}">${l.base}</span>`:''}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{ S.loc=c.dataset.l; renderLocs(); });
+  $('#toShots').disabled = !S.loc;
+  const its = currentItems();
+  $('#itemPrev').classList.toggle('hidden', !S.loc);
+  if(S.loc) $('#itemPrev').innerHTML = `<b>AI가 볼 점검항목 ${its.length}개</b><ul>${its.map(i=>`<li>[${i.req}] ${esc(i.hazard)} · ${esc(i.name)}</li>`).join('')}</ul>`;
+}
+const currentItems = () => ITEMS.filter(i=>i.fac===S.fac && i.locs.includes(S.loc));
+$('#toShots').onclick=()=>{
+  const h=FACILITIES[S.fac].shotHint; $('#hFar').textContent=h.far; $('#hNear').textContent=h.near; go(3);
+};
+
+// ---------- 3. 사진 ----------
+document.querySelectorAll('.shot input').forEach(inp=>inp.onchange=async e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const k=inp.dataset.k;
+  try{
+    S.imgs[k] = await prepImage(file);
+    drawShot(k);
+  }catch(err){ toast('사진을 읽지 못했어요: '+err.message); }
+  inp.value='';
+});
+function drawShot(k){
+  const el = k==='far'?$('#shotFar'):$('#shotNear');
+  el.querySelectorAll('img,.tag,.x').forEach(n=>n.remove());
+  el.classList.toggle('has', !!S.imgs[k]);
+  if(S.imgs[k]){
+    el.insertAdjacentHTML('beforeend', `<img src="${S.imgs[k].url}"><span class="tag">${k==='far'?'원거리':'근거리'}</span><button class="x" type="button">×</button>`);
+    el.querySelector('.x').onclick=ev=>{ev.preventDefault();ev.stopPropagation();S.imgs[k]=null;drawShot(k);};
+  }
+  $('#btnAnalyze').disabled = !(S.imgs.far||S.imgs.near);
+}
+// 사진 → 화면용 URL + AI 전송용(긴 변 1600px JPEG) 변환
+function prepImage(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file); const im=new Image();
+    im.onload=()=>{
+      const M=1600, r=Math.min(1, M/Math.max(im.naturalWidth,im.naturalHeight));
+      const c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*r); c.height=Math.round(im.naturalHeight*r);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      const b64=c.toDataURL('image/jpeg',0.88).split(',')[1];
+      res({url, b64, w:im.naturalWidth, h:im.naturalHeight});
+    };
+    im.onerror=()=>rej(new Error('이미지 형식 오류')); im.src=url;
+  });
+}
+
+// ---------- 설정 ----------
+const LS={key:'aieye_key',model:'aieye_model'};
+const ls = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+function openSet(){
+  $('#inKey').value = ls.get(LS.key)||'';
+  const m = ls.get(LS.model)||'gemini-3.8-flash';
+  const known=[...$('#inModel').options].some(o=>o.value===m);
+  $('#inModel').value = known?m:'__custom'; $('#inCustom').value = known?'':m;
+  $('#inCustom').classList.toggle('hidden', known);
+  $('#setModal').classList.remove('hidden');
+}
+$('#btnSet').onclick=openSet;
+$('#btnClose').onclick=()=>$('#setModal').classList.add('hidden');
+$('#inModel').onchange=()=>$('#inCustom').classList.toggle('hidden', $('#inModel').value!=='__custom');
+$('#btnSave').onclick=()=>{
+  ls.set(LS.key, $('#inKey').value.trim());
+  const m = $('#inModel').value==='__custom' ? $('#inCustom').value.trim() : $('#inModel').value;
+  if(m) ls.set(LS.model, m);
+  $('#setModal').classList.add('hidden'); toast('저장했어요');
+};
+
+// ---------- 4. AI 분석 ----------
+$('#btnAnalyze').onclick=analyze;
+
+function buildPrompt(items){
+  const f=FACILITIES[S.fac];
+  const shots = [S.imgs.far&&'원거리', S.imgs.near&&'근거리'].filter(Boolean);
+  const list = items.map(i=>{
+    const v = i.view==='measure' ? '※ 측정 필요 항목(사진으로 단정 금지, 단서만)' : i.view==='partial' ? '※ 거리·높이·수치는 사진으로 추정만 가능' : '';
+    return `- id:${i.id} | [${i.req}] 재해:${i.hazard} | 점검항목:${i.name} ${v}
+    C1: ${i.c[0]}
+    C2: ${i.c[1]}
+    C3: ${i.c[2]}
+    C4: ${i.c[3]}`;
+  }).join('\n');
+  return `당신은 SK오앤에스 통신 선로 현장의 안전환경평가를 돕는 "AI 눈"입니다.
+작업자가 찍은 사진을 보고, 작업자가 체크리스트를 고를 때 참고할 수 있도록 "무엇을 봤는지"를 알려주는 역할입니다. 최종 판단은 작업자가 합니다.
+
+[대상] 시설물: ${f.name}${f.sub?'('+f.sub+')':''} / 설치위치: ${S.loc}
+[사진] ${shots.map((s,i)=>`image_index ${i} = ${s} 사진`).join(', ')}
+ - 원거리 사진: 주변 환경(도로·차선·시야·경사·옹벽·고소차 공간·전주 전체 등) 위주
+ - 근거리 사진: 시설물 상태(사다리·전선·균열·볼트·물고임·배터리 등) 위주
+
+[점검항목 – 이 항목들만 보세요]
+${list}
+
+[규칙]
+1. 사진에 실제로 보이는 것만 근거로 삼으세요. 추측은 "의심"으로 구분하세요.
+2. 항목마다 C1~C4 판정 문장 중 사진과 가장 맞는 것을 고르세요(grade). 애매하면 안전 쪽(더 높은 등급)으로 고르되 confidence를 낮게 주세요.
+3. 사진에 해당 부분이 안 보이면 status="사진없음", grade=null.
+4. 측정 필요 항목(유해가스·환기 등)은 status="측정필요", grade=null 로 하고, 보이는 단서(물고임, 환풍기 유무 등)만 seen/suspect에 적으세요.
+5. findings 에는 위험·상태 판단 근거가 된 물체/부위를 박스로 표시하세요(최대 12개). box_2d는 [ymin, xmin, ymax, xmax], 0~1000 정규화. kind는 "확인"(분명히 보임) 또는 "의심"(그럴 가능성). 양호한 상태의 근거(예: 깨끗한 사다리)도 표시해도 됩니다.
+6. 모든 문장은 한국어, 짧고 현장 용어로. seen은 "~이 보여요", suspect는 "~이 의심돼요" 체로.
+
+[출력 – JSON만]
+{
+  "summary": "사진 전체에서 본 핵심 1~2문장",
+  "findings": [ {"image_index":0, "box_2d":[ymin,xmin,ymax,xmax], "label":"짧은 라벨(10자 내외)", "kind":"확인|의심", "item_id":"관련 항목 id 또는 null", "note":"한 줄 설명"} ],
+  "items": [ {"item_id":"id", "status":"판정|사진없음|측정필요", "grade":"C1|C2|C3|C4|null", "seen":"본 것 또는 빈 문자열", "suspect":"의심되는 것 또는 빈 문자열", "confidence":0.0~1.0} ],
+  "extra": "점검항목 외에 눈에 띈 위험(없으면 빈 문자열)"
+}`;
+}
+
+async function analyze(){
+  const key=ls.get(LS.key); const model=ls.get(LS.model)||'gemini-3.8-flash';
+  if(!key){ toast('먼저 설정에서 API 키를 넣어주세요'); openSet(); return; }
+  go(4); $('#loading').classList.remove('hidden'); $('#result').classList.add('hidden');
+  const items=currentItems();
+  const parts=[];
+  const order=[]; // image_index → 'far'/'near'
+  ['far','near'].forEach(k=>{ if(S.imgs[k]){ order.push(k); parts.push({text:`[image_index ${order.length-1}: ${k==='far'?'원거리':'근거리'}]`}); parts.push({inline_data:{mime_type:'image/jpeg',data:S.imgs[k].b64}}); }});
+  parts.push({text: buildPrompt(items)});
+  try{
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+      method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body: JSON.stringify({ contents:[{role:'user',parts}], generationConfig:{responseMimeType:'application/json'} })
+    });
+    const data = await r.json().catch(()=>({}));
+    if(!r.ok){
+      const m = data?.error?.message || r.statusText;
+      let hint='';
+      if(r.status===400 && /API key/i.test(m)) hint='API 키를 확인해 주세요.';
+      else if(r.status===404) hint='모델 이름을 확인해 주세요(설정에서 다른 모델 선택).';
+      else if(r.status===429) hint='사용량 한도에 걸렸어요. 잠시 후 다시 시도하거나 가벼운 모델을 써보세요.';
+      else if(r.status===403) hint='키 권한/제한(웹사이트 제한)을 확인해 주세요.';
+      throw new Error(`${r.status} ${m}${hint?'\n→ '+hint:''}`);
+    }
+    const txt = (data.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+    if(!txt) throw new Error('AI 응답이 비어 있어요'+(data.candidates?.[0]?.finishReason?` (${data.candidates[0].finishReason})`:''));
+    const json = parseJSON(txt);
+    S.result = {...json, order, model};
+    S.view = order[0];
+    renderResult();
+  }catch(err){
+    $('#loading').classList.add('hidden'); $('#result').classList.remove('hidden');
+    $('#result').innerHTML = `<div class="warn err"><b>분석하지 못했어요</b><br>${esc(err.message).replace(/\n/g,'<br>')}</div>
+      <div class="row"><button class="btn ghost" onclick="go(3)">사진으로 돌아가기</button><button class="btn" onclick="analyze()">다시 시도</button></div>`;
+  }
+}
+function parseJSON(t){
+  t=t.trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+  try{ return JSON.parse(t); }catch(e){
+    const a=t.indexOf('{'), b=t.lastIndexOf('}');
+    if(a>=0&&b>a) return JSON.parse(t.slice(a,b+1));
+    throw new Error('AI 응답을 읽지 못했어요');
+  }
+}
+
+// ---------- 결과 표시 ----------
+const COLOR={C1:'var(--c1)',C2:'var(--c2)',C3:'var(--c3)',C4:'var(--c4)'};
+function renderResult(){
+  const R=S.result, items=currentItems(), f=FACILITIES[S.fac];
+  const base=f.locations.find(l=>l.id===S.loc)?.base;
+  const byId=Object.fromEntries((R.items||[]).map(x=>[x.item_id,x]));
+  const finds=(R.findings||[]).filter(x=>Array.isArray(x.box_2d)&&x.box_2d.length===4).map((x,i)=>({...x,n:i+1}));
+  const gOf = id => byId[id]?.grade && gi(byId[id].grade)>=0 ? byId[id].grade : null;
+  const autos = items.filter(i=>i.auto && /C4/.test(i.auto) && !(i.id==='PL01')); // 변대주 여부는 사진으로 확정 불가 → 제외
+  const aiMax = maxG(items.map(i=>gOf(i.id)));
+  const total = maxG([base, aiMax, ...autos.map(()=> 'C4')]);
+  const measure = items.filter(i=>byId[i.id]?.status==='측정필요' || i.view==='measure');
+  const nophoto = items.filter(i=>byId[i.id]?.status==='사진없음');
+
+  let h = `<div class="card summary"><div class="gbig g${total||'none'}">${total||'–'}</div><div>
+    <div class="meta">${esc(f.name)} · ${esc(S.loc)} · 예상 최종등급(가장 높은 등급)</div>
+    <div class="say">${esc(R.summary||'')}</div>
+    <div class="meta" style="margin-top:4px">위치 기본 ${base||'–'} · AI 최고 ${aiMax||'–'}${autos.length?' · 시스템 자동 C4 대상':''}</div></div></div>`;
+
+  if(measure.length||nophoto.length) h+=`<div class="warn">👀 <b>직접 확인 필요</b> — ${[...measure.map(i=>i.name+'(측정)'), ...nophoto.filter(i=>!measure.includes(i)).map(i=>i.name+'(사진에 안 보임)')].map(esc).join(', ')}</div>`;
+
+  // 사진 뷰어
+  h+=`<div class="card"><div class="tabs">${R.order.map(k=>`<button data-v="${k}" class="${S.view===k?'on':''}">${k==='far'?'원거리':'근거리'} (${finds.filter(x=>R.order[x.image_index]===k).length})</button>`).join('')}</div>
+    <div class="viewer" id="viewer"><img src="${S.imgs[S.view].url}">${finds.filter(x=>R.order[x.image_index]===S.view).map(boxHTML).join('')}</div>
+    <div class="legend"><span><i></i>확인 — 분명히 보임</span><span><i class="d"></i>의심 — 가능성 있음</span><span>색 = 관련 항목 추천등급</span></div>
+    <ul class="finds">${finds.map(x=>`<li data-n="${x.n}"><span class="num" style="background:${COLOR[gOf(x.item_id)]||'#374151'}">${x.n}</span><span><span class="kind ${x.kind==='의심'?'sus':'ok'}">${x.kind==='의심'?'의심':'확인'}</span><b>${esc(x.label)}</b> <span style="color:var(--sub)">· ${R.order[x.image_index]==='far'?'원거리':'근거리'}</span><br>${esc(x.note||'')}</span></li>`).join('')||'<li style="cursor:default;color:var(--sub)">표시된 박스가 없어요</li>'}</ul></div>`;
+
+  // 체크리스트
+  h+=`<div class="sec-t">점검항목별 AI 의견 (${items.length}개) — 시스템 입력 참고용</div>`;
+  h+=items.map(i=>{
+    const a=byId[i.id]||{}; const g=gOf(i.id);
+    const st = a.status || (i.view==='measure'?'측정필요':'사진없음');
+    const pill = g ? `<div class="pill g${g}">${g}<small>추천</small></div>` : `<div class="pill gnone">${st==='측정필요'?'측정':'–'}<small>${st==='측정필요'?'필요':'판단불가'}</small></div>`;
+    const conf = g && typeof a.confidence==='number' ? ` · 확신 ${Math.round(a.confidence*100)}%` : '';
+    return `<div class="card item ${g||''}" id="it-${i.id}">
+      <div class="ihead"><div><div class="nm">${esc(i.name)}</div><div class="hz"><span class="req ${i.req==='필수'?'must':''}">${i.req}</span>${esc(i.hazard)}${conf}</div></div>${pill}</div>
+      <div class="obs">
+        ${a.seen?`<p><b>봤어요</b><span>${esc(a.seen)}</span></p>`:''}
+        ${a.suspect?`<p><b>의심돼요</b><span>${esc(a.suspect)}</span></p>`:''}
+        ${g?`<p><b>추천 선택</b><span><b style="width:auto;color:var(--ink)">${g}</b> ${esc(i.c[gi(g)])}</span></p>`:''}
+        ${!a.seen&&!a.suspect&&!g?`<p><b>AI</b><span style="color:var(--sub)">${st==='측정필요'?'측정기로 직접 확인해 주세요':'사진에서 해당 부분을 찾지 못했어요'}</span></p>`:''}
+      </div>
+      ${i.auto?`<div class="note">ℹ ${esc(i.auto)}</div>`:''}
+      <details class="crit"><summary>C1~C4 판정 기준 보기</summary><ol>${i.c.map((t,k)=>`<li class="${g===GR[k]?'pick':''}"><span style="color:${COLOR[GR[k]]}">${GR[k]}</span>${esc(t)}</li>`).join('')}</ol></details>
+    </div>`;
+  }).join('');
+
+  if(R.extra) h+=`<div class="card"><b>그 밖에 눈에 띈 것</b><p style="margin-top:6px">${esc(R.extra)}</p></div>`;
+  h+=`<div class="row"><button class="btn ghost" id="btnCopy">📋 텍스트 복사</button><button class="btn ghost" id="btnImg">🖼 박스 사진 저장</button></div>
+      <button class="btn" onclick="resetAll()">새 시설물 평가하기</button>
+      <p class="lead" style="text-align:center;margin-top:10px;font-size:12px">AI 의견은 참고용이에요. 최종 선택은 현장 확인 후 시스템에 입력하세요. · ${esc(R.model)}</p>`;
+
+  $('#loading').classList.add('hidden'); const res=$('#result'); res.classList.remove('hidden'); res.innerHTML=h;
+  res.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v; renderResult();});
+  res.querySelectorAll('.box,.finds li[data-n]').forEach(el=>el.onclick=()=>focusFind(finds.find(x=>x.n==el.dataset.n)));
+  $('#btnCopy').onclick=()=>copyText(items,byId,total,base);
+  $('#btnImg').onclick=()=>saveBoxed(finds);
+}
+function boxHTML(x){
+  const [y0,x0,y1,x1]=x.box_2d.map(v=>Math.max(0,Math.min(1000,+v)));
+  const g = (S.result.items||[]).find(i=>i.item_id===x.item_id)?.grade;
+  const col = COLOR[g]||'#3b82f6';
+  return `<div class="box ${x.kind==='의심'?'sus':''} ${y0<60?'low':''}" data-n="${x.n}" style="left:${x0/10}%;top:${y0/10}%;width:${(x1-x0)/10}%;height:${(y1-y0)/10}%;border-color:${col}">
+    <span class="lb" style="background:${col}">${x.n}. ${esc(x.label)}</span></div>`;
+}
+function focusFind(x){
+  if(!x) return;
+  const k=S.result.order[x.image_index];
+  if(k!==S.view){ S.view=k; renderResult(); }
+  if(x.item_id && $('#it-'+x.item_id)){
+    const el=$('#it-'+x.item_id); el.classList.add('hl'); el.scrollIntoView({behavior:'smooth',block:'center'});
+    setTimeout(()=>el.classList.remove('hl'),1800);
+  } else {
+    const b=document.querySelector(`.box[data-n="${x.n}"]`); if(b){ b.scrollIntoView({behavior:'smooth',block:'center'}); b.classList.add('flash'); }
+  }
+}
+function copyText(items,byId,total,base){
+  const f=FACILITIES[S.fac];
+  let t=`[AI 눈] ${f.name} / ${S.loc}\n예상 최종등급: ${total||'-'} (위치 기본 ${base||'-'})\n${S.result.summary||''}\n\n`;
+  items.forEach(i=>{ const a=byId[i.id]||{}; const g=a.grade&&gi(a.grade)>=0?a.grade:null;
+    t+=`■ [${i.req}] ${i.hazard} · ${i.name}\n  → ${g?`${g} ${i.c[gi(g)]}`:(a.status||'판단불가')}\n`;
+    if(a.seen) t+=`  봤어요: ${a.seen}\n`; if(a.suspect) t+=`  의심: ${a.suspect}\n`; });
+  if(S.result.extra) t+=`\n기타: ${S.result.extra}\n`;
+  (navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>toast('복사했어요')).catch(()=>{
+    const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('복사했어요'); });
+}
+function saveBoxed(finds){
+  const k=S.view, src=S.imgs[k]; const im=new Image();
+  im.onload=()=>{
+    const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d');
+    x.drawImage(im,0,0); const lw=Math.max(3,c.width/250), fs=Math.max(16,c.width/45);
+    finds.filter(f=>S.result.order[f.image_index]===k).forEach(f=>{
+      const [y0,x0,y1,x1]=f.box_2d.map(v=>v/1000); const g=(S.result.items||[]).find(i=>i.item_id===f.item_id)?.grade;
+      const col={C1:'#16a34a',C2:'#ca8a04',C3:'#ea580c',C4:'#dc2626'}[g]||'#3b82f6';
+      x.strokeStyle=col; x.lineWidth=lw; x.setLineDash(f.kind==='의심'?[lw*3,lw*2]:[]);
+      x.strokeRect(x0*c.width,y0*c.height,(x1-x0)*c.width,(y1-y0)*c.height); x.setLineDash([]);
+      const lab=`${f.n}. ${f.label}`; x.font=`bold ${fs}px sans-serif`; const tw=x.measureText(lab).width+fs*.6;
+      const ty=Math.max(0,y0*c.height-fs*1.4); x.fillStyle=col; x.fillRect(x0*c.width,ty,tw,fs*1.4); x.fillStyle='#fff'; x.fillText(lab,x0*c.width+fs*.3,ty+fs*1.05);
+    });
+    c.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`AI눈_${FACILITIES[S.fac].name}_${k==='far'?'원거리':'근거리'}_${new Date().toISOString().slice(0,10)}.jpg`; a.click(); toast('저장했어요'); },'image/jpeg',0.9);
+  };
+  im.src=src.url;
+}
+function resetAll(){ S.fac=null;S.loc=null;S.imgs={far:null,near:null};S.result=null;drawShot('far');drawShot('near');go(1); }
+function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2000); }
+</script>
+</body>
+</html>
